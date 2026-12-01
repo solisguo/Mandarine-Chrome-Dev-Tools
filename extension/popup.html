@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mandarine · Chrome Dev Tools</title>
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.mjs"></script>
+</head>
+<body>
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 18 17"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="m3 7 9-4 9 4v11l-9 4-9-4V7Zm0 0 9 4 9-4M12 11v11M7.5 5l9 4"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14l-1 7Z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 1 1 5 2.3c-1.3.8-2.1 1.2-2.1 2.7M12 17h.01"/></symbol>
+  </svg>
+  <div class="app">
+    <header class="brandbar">
+      <div class="brand"><svg class="brandmark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 22V9l12 10L28 9v13"/><path d="m11 6 5 4 5-4"/></svg><span>Mandarine<span class="brand-sub">Chrome Dev Tools</span></span></div>
+      <span id="demo-badge" class="demo-badge" hidden>交互演示</span>
+      <button id="help" class="icon-button" title="使用帮助" aria-label="使用帮助"><svg><use href="#i-help"/></svg></button>
+    </header>
+    <main class="sheet">
+      <section class="sitebar" aria-label="当前网站">
+        <span class="site-symbol"><svg><use href="#i-lock"/></svg></span>
+        <div class="site-copy"><span class="eyeline">当前网站</span><h1 id="site-host">正在连接…</h1></div>
+        <span id="site-status" class="site-status">本机处理</span>
+        <button id="refresh" class="icon-button" title="重新读取网站存储" aria-label="重新读取网站存储"><svg><use href="#i-refresh"/></svg></button>
+      </section>
+      <nav class="main-tabs" aria-label="工具">
+        <button class="main-tab active" data-view="current" aria-current="page">网站存储</button>
+        <button class="main-tab" data-view="stash">暂存箱 <span id="stash-count" class="tab-count">0</span></button>
+        <button class="main-tab" data-view="headers">请求头 <span id="header-dot" class="status-dot" hidden></span></button>
+      </nav>
+      <div id="notice" class="notice" role="status" hidden></div>
+      <section id="access-panel" class="empty access-panel" hidden>
+        <svg class="empty-icon"><use href="#i-lock"/></svg>
+        <h2>连接当前网站</h2>
+        <p>授权后读取此网站的存储与 Cookies。</p>
+        <button id="grant" class="button primary">允许读取此网站 <svg><use href="#i-arrow"/></svg></button>
+      </section>
+      <section id="storage-panel" class="storage-panel">
+        <div id="stash-source" class="stash-source" hidden></div>
+        <div class="storage-tools">
+          <div class="group-tabs" aria-label="存储类型">
+            <button class="group active" data-group="all">全部 <span>0</span></button>
+            <button class="group" data-group="localStorage">Local <span>0</span></button>
+            <button class="group" data-group="sessionStorage">Session <span>0</span></button>
+            <button class="group" data-group="cookies">Cookies <span>0</span></button>
+          </div>
+          <button id="reveal" class="icon-button" title="显示值" aria-label="显示值" aria-pressed="false"><svg><use href="#i-eye"/></svg></button>
+        </div>
+        <div class="search-row"><label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="搜索键名或值…" aria-label="搜索键名或值" autocomplete="off"></label><span id="row-count" class="meta">0 个条目</span></div>
+        <div class="table-scroll">
+          <table class="storage-table"><thead><tr><th class="check-cell"><input id="select-all" type="checkbox" aria-label="选择当前筛选结果"></th><th>键名</th><th>值</th><th class="type-cell">类型</th><th class="row-action"></th></tr></thead><tbody id="storage-rows"></tbody></table>
+          <div id="storage-empty" class="empty compact" hidden><svg class="empty-icon"><use href="#i-box"/></svg><h2 id="empty-title">这里还没有存储</h2><p id="empty-copy">当前网站尚未保存此类数据。</p></div>
+        </div>
+        <div class="bulk-bar"><div class="selection-copy">已选 <strong id="selected-count">0</strong> 项<button id="clear-selection" class="text-button">取消选择</button></div><button id="copy" class="button secondary"><svg><use href="#i-copy"/></svg>复制 JSON</button><button id="stage" class="button primary"><svg><use href="#i-box"/></svg>暂存所选</button><button id="apply" class="button primary" hidden>写入当前网站<svg><use href="#i-arrow"/></svg></button></div>
+        <div id="transfer-strip" class="transfer-strip"><div><span class="strip-title">把存储带到下一个网站</span><p id="stash-summary">暂存后，切换网站即可按需写入。</p></div><button id="open-stash" class="text-button">查看暂存 <svg><use href="#i-arrow"/></svg></button></div>
+      </section>
+      <section id="headers-panel" class="headers-panel" hidden>
+        <div class="section-heading"><div><h2>网站请求头</h2><p id="headers-summary">新增字段，或覆盖请求中已有的同名字段。</p></div><button id="headers-master" class="switch" role="switch" aria-checked="false" aria-label="启用此网站的请求头规则"><span></span></button></div>
+        <div class="scope-note"><span class="scope-label">生效范围</span><span id="header-scope"></span></div>
+        <div class="header-list" id="header-list"></div>
+        <div class="headers-actions"><span id="headers-state" class="meta">更改后自动保存</span><button id="add-header" class="button primary"><svg><use href="#i-plus"/></svg>添加请求头</button></div>
+        <div class="transfer-strip header-tip"><div><span class="strip-title">设置一次，随时开关</span><p>作用于后续网络请求；缓存和已发出的请求不受影响。</p></div></div>
+      </section>
+      <footer class="footer"><span><svg><use href="#i-lock"/></svg>仅保存在本机</span><span id="footer-note">暂存随浏览器关闭清除</span><span id="version"></span></footer>
+    </main>
+  </div>
+  <dialog id="dialog"><div id="dialog-body"></div></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
