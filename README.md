@@ -40,6 +40,29 @@
 
 源码开发时，直接加载仓库内的 `extension/`；构建后也可加载 `dist/unpacked/`。这是开发者模式安装包，未发布至 Chrome Web Store，也不是可直接安装的签名 CRX。
 
+### macOS 一键安装与更新
+
+源码目录内双击 `安装与更新.command`，或在终端执行：
+
+```bash
+bash 安装与更新.command
+```
+
+后续版本的 GitHub Release 会同时附带独立的 `Mandarine-Install.command`，下载这个文件即可运行，无需下载源码；若下载文件没有执行权限，可以在终端运行 `bash ~/Downloads/Mandarine-Install.command`。**当前已发布的 v0.1.2 尚不包含此脚本，需待新版本发布。**
+
+需要 macOS、Node.js 22+ 和 GitHub CLI（`gh`）。本仓库为私有仓库，请先在本机运行 `gh auth login`，使用有仓库访问权限的账号；脚本复用本机认证，不询问或保存密码、令牌。
+
+脚本会询问：
+
+1. **安装位置**：回车使用 `/Users/pineapple-guo/Documents/Backup/浏览器扩展`，也可以输入其他绝对路径或 `~/` 路径。实际扩展放在该位置下固定的 `Mandarine-Chrome-Dev-Tools/` 子目录。
+2. **浏览器**：扫描 `/Applications` 与 `~/Applications`，包括其一级分类目录，列出已识别浏览器的编号。回车默认 Ego Lite，输入数字可选择其他受支持的 Chromium 浏览器；Safari、Firefox 等会标为不支持。没有 Ego Lite 时须手动输入支持的浏览器编号。
+
+随后自动下载最新正式 Release、校验 SHA256、检查安装包并更新固定目录。下载或校验失败不替换旧版；同版跳过替换，较新的本地版本不会被降级；非脚本创建的同名目录会被保留并提示更换位置。更新后打开所选浏览器的扩展管理页，并在 Finder 显示安装目录。
+
+**浏览器内的最后一步仍需手动完成**：首次启用开发者模式并加载上述子目录；后续点击扩展的“重新加载”。如果原来的加载路径不同，需要改为加载脚本管理的固定目录；原安装的数据不会自动迁移。同一路径重新加载保留请求头配置和分组偏好，临时暂存会清除。脚本不会关闭浏览器、改写浏览器配置或绕过安装确认，也不在后台定时运行。
+
+只想核对本机浏览器时，可运行 `node scripts/install.mjs --list-browsers`；独立脚本同样支持 `bash Mandarine-Install.command --list-browsers`。
+
 ### 从旧版升级
 
 下载新版 ZIP，关闭扩展弹窗，将新版解压内容覆盖到原来加载的扩展目录，然后在扩展管理页找到 Mandarine，点击「重新加载」，再从工具栏打开。也可以移除旧版后重新加载新版目录，但移除会清除扩展保存的请求头配置。
@@ -106,7 +129,7 @@
 ```bash
 npm run check       # 版本、语法、图标与离线资源检查
 npm test            # 存储操作、Cookie 映射、请求头编译与后台保存测试
-npm run build       # 生成可加载目录、ZIP、SHA256SUMS
+npm run build       # 生成可加载目录、ZIP、独立安装脚本、SHA256SUMS
 npm run preview     # http://127.0.0.1:4173，可交互的示例数据界面
 ```
 
@@ -147,7 +170,7 @@ git push origin main
 git push origin v0.1.1
 ```
 
-推送 `v*` 标签会触发 Release workflow：校验标签与清单版本一致、运行检查和测试、打包，然后上传 ZIP 与 `SHA256SUMS` 到 GitHub Release。`main` 与 PR 的 CI 会保留构建产物，但不自动发布新版本。私有仓库的 Release 仅有仓库权限的人能访问；需要仓库允许 GitHub Actions 运行。
+推送 `v*` 标签会触发 Release workflow：校验标签与清单版本一致、运行检查和测试、打包，然后上传 ZIP、`Mandarine-Install.command` 与 `SHA256SUMS` 到 GitHub Release。`main` 与 PR 的 CI 会保留构建产物，但不自动发布新版本。私有仓库的 Release 仅有仓库权限的人能访问；需要仓库允许 GitHub Actions 运行。
 
 首个版本同理使用 `v0.1.0` 标签。仓库所有者可在 GitHub Actions 查看运行日志。发布凭据使用 Actions 自带的 `GITHUB_TOKEN`，不需要在源码或聊天中保存个人令牌。
 

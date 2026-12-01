@@ -21,4 +21,5 @@ jobs:
           name: extension-package
           path: |
             dist/*.zip
+            dist/Mandarine-Install.command
             dist/SHA256SUMS

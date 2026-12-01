@@ -10,10 +10,12 @@ const manifest = JSON.parse(await readFile(path.join(root, 'extension/manifest.j
 assert.equal(manifest.version, pkg.version, 'package.json 与 manifest.json 版本必须一致');
 assert.equal(manifest.manifest_version, 3);
 assert.equal(manifest.name, 'Mandarine Chrome Dev Tools');
-for (const file of await readdir(path.join(root, 'extension'))) {
-  if (file.endsWith('.mjs')) {
-    const result = spawnSync(process.execPath, ['--check', path.join(root, 'extension', file)], { stdio: 'inherit' });
-    assert.equal(result.status, 0, `${file} 语法检查失败`);
+for (const directory of ['extension', 'scripts']) {
+  for (const file of await readdir(path.join(root, directory))) {
+    if (file.endsWith('.mjs')) {
+      const result = spawnSync(process.execPath, ['--check', path.join(root, directory, file)], { stdio: 'inherit' });
+      assert.equal(result.status, 0, `${file} 语法检查失败`);
+    }
   }
 }
 for (const size of [16, 32, 48, 128]) {
