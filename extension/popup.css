@@ -1025,3 +1025,10 @@ dialog .field-error {
 .field textarea { width:100%; min-height:140px; resize:vertical; padding:10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--ink); font-family:'IBM Plex Mono','PingFang SC',monospace; line-height:1.6; }
 dialog { max-height:540px; overflow:auto; }
 @media(max-width:520px) { .storage-table .row-action { width:32px; } .storage-table .row-action .icon-button:first-child { display:inline-flex; } .storage-table .row-action .icon-button:not(:first-child) { display:none; } }
+
+.group-tabs { min-width:0; overflow-x:auto; scrollbar-width:thin; }
+.group { white-space:nowrap; }
+@media(max-width:520px) { .group-tabs { max-width:calc(100% - 34px); } }
+
+/* IndexedDB 定位列已经包含库、仓库与主键，筛选该类型时省去重复类型列。 */
+.storage-panel[data-group="indexedDB"] .type-cell { display:none; }

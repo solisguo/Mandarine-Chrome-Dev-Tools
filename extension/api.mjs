@@ -1,3 +1,4 @@
+import { pageIndexedDB } from './indexeddb.mjs';
 import { GROUPS, entryId, rowsOf, selectSnapshot, withEditedValue, assertSnapshot, cookieDetails } from './core.mjs';
 
 export const isDemo = !globalThis.chrome?.runtime?.id;
@@ -46,11 +47,14 @@ export function removeWebStorage(expectedOrigin, data) {
 }
 
 export function editWebStorage(expectedOrigin, group, key, previousValue, nextValue) {
-  if (location.origin !== expectedOrigin) throw new Error('网站已切换，编辑已停止');
-  if (!['localStorage', 'sessionStorage'].includes(group)) throw new Error('不支持的存储类型');
-  if (window[group].getItem(key) !== previousValue) throw new Error('网站已修改此条目，请重新读取后编辑');
-  window[group].setItem(key, nextValue);
-  if (window[group].getItem(key) !== nextValue) throw new Error('网站未保存此修改');
+  try {
+    if (location.origin !== expectedOrigin) throw new Error('网站已切换，编辑已停止');
+    if (!['localStorage', 'sessionStorage'].includes(group)) throw new Error('不支持的存储类型');
+    if (window[group].getItem(key) !== previousValue) throw new Error('网站已修改此条目，请重新读取后编辑');
+    window[group].setItem(key, nextValue);
+    if (window[group].getItem(key) !== nextValue) throw new Error('网站未保存此修改');
+    return { ok: true };
+  } catch (error) { return { ok: false, error: error.message }; }
 }
 
 export class BrowserAPI {
@@ -107,9 +111,23 @@ export class BrowserAPI {
         return this.url.hostname === domain || (!cookie.hostOnly && this.url.hostname.endsWith(`.${domain}`));
       });
     } catch (error) { errors.push(`Cookies：${error.message}`); }
-    return { format: 'mandarine-storage', version: 1, origin: this.url.origin,
+    const snapshot = { format: 'mandarine-storage', version: 1, origin: this.url.origin,
       capturedAt: new Date().toISOString(), data: { ...result.data, cookies }, errors };
+    if (this.indexedDBLoaded) {
+      const indexed = await this.readIndexedDB();
+      snapshot.data.indexedDB = indexed.entries; snapshot.errors.push(...indexed.errors);
+    }
+    return snapshot;
   }
+  async runIndexedDB(operation, entries = []) {
+    await this.assertTarget();
+    if (!this.documentId) throw new Error('请先读取当前主页面');
+    const [response] = await chrome.scripting.executeScript({ target: { tabId: this.tab.id, documentIds: [this.documentId] },
+      func: pageIndexedDB, args: [this.url.origin, operation, entries] });
+    if (!response?.result || !Array.isArray(response.result.errors)) throw new Error('IndexedDB 操作未返回结果，请重新读取后重试');
+    return response.result;
+  }
+  async readIndexedDB() { this.indexedDBLoaded = true; return this.runIndexedDB('read'); }
   async write(snapshot) {
     assertSnapshot(snapshot);
     await this.assertTarget();
@@ -118,6 +136,12 @@ export class BrowserAPI {
       target: { tabId: this.tab.id, documentIds: [this.documentId] },
       func: writeWebStorage, args: [this.url.origin, snapshot.data],
     });
+    if (snapshot.data.indexedDB?.length) {
+      try {
+        const indexed = await this.runIndexedDB('write', snapshot.data.indexedDB);
+        result.written += indexed.written; result.errors.push(...indexed.errors);
+      } catch (error) { result.errors.push(`IndexedDB 全部未写入：${error.message}`); }
+    }
     if (snapshot.data.cookies.length) {
       let context;
       try { context = await this.cookieContext(); }
@@ -140,9 +164,15 @@ export class BrowserAPI {
     if (typeof value !== 'string' || !GROUPS.includes(row.group)) throw new Error('条目值或分组无效');
     await this.assertTarget();
     if (!this.documentId) throw new Error('请先读取当前网站，再进行编辑');
+    if (row.group === 'indexedDB') {
+      const result = await this.runIndexedDB('edit', [{ ...row.entry, value, previousValue: row.value }]);
+      if (result.errors.length || result.written !== 1) throw new Error(result.errors.join('；') || 'IndexedDB 未保存');
+      return;
+    }
     if (row.group !== 'cookies') {
-      await chrome.scripting.executeScript({ target: { tabId: this.tab.id, documentIds: [this.documentId] },
+      const [response] = await chrome.scripting.executeScript({ target: { tabId: this.tab.id, documentIds: [this.documentId] },
         func: editWebStorage, args: [this.url.origin, row.group, row.entry.key, row.value, value] });
+      if (!response?.result?.ok) throw new Error(response?.result?.error || '编辑未返回成功结果');
       return;
     }
     const latest = await this.read();
@@ -161,6 +191,12 @@ export class BrowserAPI {
       target: { tabId: this.tab.id, documentIds: [this.documentId] },
       func: removeWebStorage, args: [this.url.origin, snapshot.data],
     });
+    if (snapshot.data.indexedDB?.length) {
+      try {
+        const indexed = await this.runIndexedDB('remove', snapshot.data.indexedDB);
+        result.removed += indexed.removed; result.errors.push(...indexed.errors);
+      } catch (error) { result.errors.push(`IndexedDB 全部未清空：${error.message}`); }
+    }
     if (!snapshot.data.cookies.length) return result;
     let context;
     try { context = await this.cookieContext(); }

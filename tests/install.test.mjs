@@ -69,7 +69,7 @@ test('真实 ZIP 首装、固定目录更新和同版跳过；拒绝降级、损
     const v1 = await fixture(root, '0.1.1');
     const first = await deployArchive(...v1, parent);
     assert.equal(first.previous, false);
-    const v2 = await fixture(root, '0.1.2');
+    const v2 = await fixture(root, '0.1.2', 'Mandarine 浏览器开发工具');
     const second = await deployArchive(...v2, parent);
     assert.equal(first.target, second.target);
     assert.equal(second.previous, true);

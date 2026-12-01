@@ -1,6 +1,6 @@
 {
   "name": "mandarine-chrome-dev-tools",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "网站存储接力与请求头管理，Manifest V3 Chrome 扩展",

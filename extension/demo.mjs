@@ -30,11 +30,16 @@ export class DemoAPI {
   async grantHeaders() { return true; }
   async hasHeaderAccess() { return true; }
   async read() { return structuredClone(this.snapshot); }
+  async readIndexedDB() {
+    this.snapshot.data.indexedDB ??= [{ database: 'mandarine-demo', store: 'preferences', key: '"theme"', keyPath: null, value: '{"color":"orange","compact":true}' }];
+    return { entries: structuredClone(this.snapshot.data.indexedDB), errors: [] };
+  }
   async edit(row, value) { this.snapshot = withEditedValue(this.snapshot, row.id, value); }
   async remove(snapshot) {
     const selected = new Set(rowsOf(snapshot).map(row => row.id));
     let removed = 0;
     for (const group of GROUPS) {
+      if (!this.snapshot.data[group]) continue;
       this.snapshot.data[group] = this.snapshot.data[group].filter(entry => {
         if (!selected.has(entryId(group, entry))) return true;
         removed++; return false;
@@ -55,8 +60,10 @@ export class DemoAPI {
   async clearStash() { sessionStorage.removeItem('mandarine-demo-stash'); }
   async write(stash) {
     for (const group of Object.keys(stash.data)) {
-      const identify = e => group === 'cookies' ? `${e.name}:${e.path}` : e.key;
+      const identify = e => entryId(group, e);
       const incoming = stash.data[group];
+      if (!incoming.length) continue;
+      this.snapshot.data[group] ??= [];
       this.snapshot.data[group] = [...this.snapshot.data[group].filter(e => !incoming.some(i => identify(i) === identify(e))), ...incoming];
     }
     return { written: rowsOf(stash).length, errors: [] };

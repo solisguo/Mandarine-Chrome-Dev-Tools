@@ -1,7 +1,8 @@
-export const GROUPS = ['localStorage', 'sessionStorage', 'cookies'];
-export const GROUP_LABELS = { localStorage: 'Local', sessionStorage: 'Session', cookies: 'Cookie' };
+export const GROUPS = ['localStorage', 'sessionStorage', 'cookies', 'indexedDB'];
+export const GROUP_LABELS = { localStorage: 'Local', sessionStorage: 'Session', cookies: 'Cookie', indexedDB: 'IndexedDB' };
 
 export function entryId(group, entry) {
+  if (group === 'indexedDB') return JSON.stringify([group, entry.database, entry.store, entry.key]);
   return JSON.stringify(group === 'cookies'
     ? [group, entry.name, entry.domain, entry.path, entry.partitionKey ?? null]
     : [group, entry.key]);
@@ -9,7 +10,7 @@ export function entryId(group, entry) {
 
 export function rowsOf(snapshot) {
   return GROUPS.flatMap(group => (snapshot?.data?.[group] ?? []).map(entry => ({
-    id: entryId(group, entry), group, key: group === 'cookies' ? entry.name : entry.key,
+    id: entryId(group, entry), group, key: group === 'indexedDB' ? `${entry.database} / ${entry.store} / ${entry.key}` : group === 'cookies' ? entry.name : entry.key,
     value: entry.value, entry,
   })));
 }
@@ -31,16 +32,27 @@ export function withEditedValue(snapshot, id, value) {
   const next = structuredClone(snapshot);
   const row = rowsOf(next).find(item => item.id === id);
   if (!row) throw new Error('条目已不存在，请重新读取');
+  if (row.group === 'indexedDB') {
+    let parsed;
+    try { parsed = JSON.parse(value); } catch { throw new Error('IndexedDB 值必须是有效 JSON，字符串需加双引号'); }
+    const keyPath = row.entry.keyPath;
+    const get = key => key === '' ? parsed : key.split('.').reduce((current, part) => current?.[part], parsed);
+    if (keyPath !== null) {
+      const key = Array.isArray(keyPath) ? keyPath.map(get) : get(keyPath);
+      if (JSON.stringify(key) !== row.entry.key) throw new Error('不能修改 IndexedDB 值中的主键字段');
+    }
+    value = JSON.stringify(parsed);
+  }
   row.entry.value = value;
   return next;
 }
 
 export function clipboardPayload(snapshot) {
-  const groups = GROUPS.filter(group => snapshot.data[group].length > 0);
+  const groups = GROUPS.filter(group => (snapshot.data[group]?.length ?? 0) > 0);
   if (groups.length !== 1) return snapshot;
   const group = groups[0];
   // Cookie 的同名条目可能属于不同路径或分区，保留数组以免覆盖丢失。
-  return group === 'cookies' ? snapshot.data.cookies
+  return ['cookies', 'indexedDB'].includes(group) ? snapshot.data[group]
     : Object.fromEntries(snapshot.data[group].map(entry => [entry.key, entry.value]));
 }
 
@@ -49,10 +61,16 @@ export function assertSnapshot(snapshot) {
   const url = new URL(snapshot.origin);
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('暂存来源不是网页');
   for (const group of GROUPS) {
+    if (group === 'indexedDB' && snapshot.data?.[group] === undefined) continue;
     if (!Array.isArray(snapshot.data?.[group])) throw new Error('暂存数据不完整');
     for (const entry of snapshot.data[group]) {
       if (typeof entry.value !== 'string' || typeof entry[group === 'cookies' ? 'name' : 'key'] !== 'string') {
         throw new Error('暂存键值格式不正确');
+      }
+      if (group === 'indexedDB') {
+        if (typeof entry.database !== 'string' || typeof entry.store !== 'string' ||
+            !(entry.keyPath === null || typeof entry.keyPath === 'string' || (Array.isArray(entry.keyPath) && entry.keyPath.every(key => typeof key === 'string')))) throw new Error('IndexedDB 记录定位无效');
+        try { JSON.parse(entry.key); JSON.parse(entry.value); } catch { throw new Error('IndexedDB 键或值不是有效 JSON'); }
       }
       if (group === 'cookies' && (typeof entry.domain !== 'string' || typeof entry.path !== 'string' || !entry.path.startsWith('/'))) {
         throw new Error('Cookie 域名或路径无效');
