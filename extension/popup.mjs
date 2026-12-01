@@ -6,7 +6,7 @@ document.documentElement.classList.toggle('preview', isDemo);
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
-const state = { view: 'current', group: 'all', selected: new Set(), query: '', reveal: false,
+const state = { view: 'current', group: 'localStorage', selected: new Set(), query: '', reveal: true,
   current: null, stash: null, profile: { enabled: false, headers: [] }, access: false,
   headerAccess: false, ready: false, busy: false };
 let api, toastTimer;
@@ -54,7 +54,7 @@ function selectedSnapshot() { return selectSnapshot(source(), state.selected); }
 function selectVisible() { state.selected = new Set(visibleRows().map(row => row.id)); }
 function changeView(view) {
   if (state.busy) return;
-  state.view = view; state.group = 'all'; state.query = ''; $('#search').value = '';
+  state.view = view; state.query = ''; $('#search').value = '';
   selectVisible(); render();
 }
 
@@ -83,7 +83,7 @@ function renderStorage() {
     const group = button.dataset.group;
     button.classList.toggle('active', group === state.group);
     button.querySelector('span').textContent = group === 'all' ? all.length : all.filter(r => r.group === group).length;
-    button.disabled = state.busy;
+    button.disabled = state.busy || !state.ready;
   });
   $('#reveal').setAttribute('aria-pressed', String(state.reveal));
   $('#reveal').title = state.reveal ? '隐藏值' : '显示值';
@@ -127,6 +127,8 @@ function renderStorage() {
   $('#stage').disabled = !selected.length || state.busy;
   $('#apply').disabled = !selected.length || state.busy || !state.access;
   $('#apply').title = !state.access ? '请先到网站存储中授权并读取目标网站' : '预览并写入所选存储';
+  $('#remove-selected').hidden = state.view !== 'current';
+  $('#remove-selected').disabled = !selected.length || state.busy || !state.access;
   $('#copy').disabled = !selected.length || state.busy;
   $('#clear-selection').disabled = state.busy;
   const stashRows = rowsOf(state.stash);
@@ -242,6 +244,24 @@ async function readCurrent() {
   notice(state.current.errors?.join('；') ?? '');
   if (state.view === 'current') selectVisible();
 }
+function removeSelected() {
+  if (state.busy || state.view !== 'current' || !state.access || !state.selected.size) return;
+  const snapshot = selectedSnapshot();
+  const summary = GROUPS.filter(group => snapshot.data[group].length)
+    .map(group => `${GROUP_LABELS[group]} ${snapshot.data[group].length} 项`).join('、');
+  confirmDialog('清空所选存储', `网站：${api.url.origin}。将删除 ${summary}，保留未勾选的数据。此操作无法撤销，可能使网站退出登录。`, '确认清空', () => busy(async () => {
+    const result = await api.remove(snapshot);
+    // 先展示删除结果，重新读取失败时仍保留已经发生的操作与逐项错误。
+    const message = result.errors.length
+      ? `已清空 ${result.removed} 项；${result.errors.join('；')}` : `已清空 ${result.removed} 项`;
+    notice(message, Boolean(result.errors.length));
+    toast(message, Boolean(result.errors.length));
+    try { await readCurrent(); }
+    finally { notice(message, Boolean(result.errors.length)); }
+  }));
+  $('#dialog [data-confirm]').classList.add('danger');
+}
+
 async function writeStash() {
   if (!state.access) { toast('请先授权并读取目标网站', true); return; }
   const snapshot = selectedSnapshot();
@@ -266,7 +286,14 @@ async function writeStash() {
 }
 
 $$('.main-tab').forEach(button => button.addEventListener('click', () => changeView(button.dataset.view)));
-$$('.group').forEach(button => button.addEventListener('click', () => { state.group = button.dataset.group; selectVisible(); renderStorage(); }));
+$$('.group').forEach(button => button.addEventListener('click', () => {
+  if (state.busy || !state.ready) return;
+  state.group = button.dataset.group; selectVisible();
+  busy(async () => {
+    try { await api.saveStorageGroup(state.group); }
+    catch (error) { toast(`分组记忆保存失败：${error.message}`, true); }
+  });
+}));
 $('#search').addEventListener('input', event => { state.query = event.target.value; selectVisible(); renderStorage(); });
 $('#select-all').addEventListener('change', event => {
   for (const row of visibleRows()) {
@@ -283,6 +310,7 @@ $('#stage').addEventListener('click', () => {
   if (state.stash) confirmDialog('替换暂存内容', '暂存箱保留一份快照，继续操作将替换上一份。', '替换暂存', save); else save();
 });
 $('#apply').addEventListener('click', writeStash);
+$('#remove-selected').addEventListener('click', removeSelected);
 $('#refresh').addEventListener('click', () => busy(async () => { await readCurrent(); toast('网站存储已更新'); }));
 $('#grant').addEventListener('click', async () => {
   try {
@@ -305,6 +333,8 @@ async function init() {
     api = await makeAPI(); const url = await api.init();
     $('#site-host').textContent = url.hostname; $('#site-host').title = url.origin;
     const [access, stash, profile, headerAccess] = await Promise.all([api.hasAccess(), api.getStash(), api.getHeaders(), api.hasHeaderAccess()]);
+    try { state.group = await api.getStorageGroup(); }
+    catch (error) { toast(`分组记忆读取失败，使用 Local：${error.message}`, true); }
     Object.assign(state, { access, stash, profile, headerAccess, ready: true });
     if (access) await readCurrent();
   } catch (error) { $('#site-host').textContent = '此页面暂不可用'; notice(error.message, true); }

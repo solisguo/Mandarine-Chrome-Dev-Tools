@@ -50,19 +50,19 @@
         <div id="stash-source" class="stash-source" hidden></div>
         <div class="storage-tools">
           <div class="group-tabs" aria-label="存储类型">
-            <button class="group active" data-group="all">全部 <span>0</span></button>
-            <button class="group" data-group="localStorage">Local <span>0</span></button>
+            <button class="group" data-group="all">全部 <span>0</span></button>
+            <button class="group active" data-group="localStorage">Local <span>0</span></button>
             <button class="group" data-group="sessionStorage">Session <span>0</span></button>
             <button class="group" data-group="cookies">Cookies <span>0</span></button>
           </div>
-          <button id="reveal" class="icon-button" title="显示值" aria-label="显示值" aria-pressed="false"><svg><use href="#i-eye"/></svg></button>
+          <button id="reveal" class="icon-button" title="隐藏值" aria-label="隐藏值" aria-pressed="true"><svg><use href="#i-eye"/></svg></button>
         </div>
         <div class="search-row"><label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="搜索键名或值…" aria-label="搜索键名或值" autocomplete="off"></label><span id="row-count" class="meta">0 个条目</span></div>
         <div class="table-scroll">
           <table class="storage-table"><thead><tr><th class="check-cell"><input id="select-all" type="checkbox" aria-label="选择当前筛选结果"></th><th>键名</th><th>值</th><th class="type-cell">类型</th><th class="row-action"></th></tr></thead><tbody id="storage-rows"></tbody></table>
           <div id="storage-empty" class="empty compact" hidden><svg class="empty-icon"><use href="#i-box"/></svg><h2 id="empty-title">这里还没有存储</h2><p id="empty-copy">当前网站尚未保存此类数据。</p></div>
         </div>
-        <div class="bulk-bar"><div class="selection-copy">已选 <strong id="selected-count">0</strong> 项<button id="clear-selection" class="text-button">取消选择</button></div><button id="copy" class="button secondary"><svg><use href="#i-copy"/></svg>复制 JSON</button><button id="stage" class="button primary"><svg><use href="#i-box"/></svg>暂存所选</button><button id="apply" class="button primary" hidden>写入当前网站<svg><use href="#i-arrow"/></svg></button></div>
+        <div class="bulk-bar"><div class="selection-copy">已选 <strong id="selected-count">0</strong> 项<button id="clear-selection" class="text-button">取消选择</button></div><button id="remove-selected" class="icon-button danger" title="清空所选" aria-label="清空所选"><svg><use href="#i-trash"/></svg></button><button id="copy" class="button secondary"><svg><use href="#i-copy"/></svg>复制 JSON</button><button id="stage" class="button primary"><svg><use href="#i-box"/></svg>暂存所选</button><button id="apply" class="button primary" hidden>写入当前网站<svg><use href="#i-arrow"/></svg></button></div>
         <div id="transfer-strip" class="transfer-strip"><div><span class="strip-title">把存储带到下一个网站</span><p id="stash-summary">暂存后，切换网站即可按需写入。</p></div><button id="open-stash" class="text-button">查看暂存 <svg><use href="#i-arrow"/></svg></button></div>
       </section>
       <section id="headers-panel" class="headers-panel" hidden>

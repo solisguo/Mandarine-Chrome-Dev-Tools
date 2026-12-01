@@ -1,4 +1,4 @@
-import { assertSnapshot, cookieDetails } from './core.mjs';
+import { GROUPS, entryId, assertSnapshot, cookieDetails } from './core.mjs';
 
 export const isDemo = !globalThis.chrome?.runtime?.id;
 
@@ -27,6 +27,19 @@ export function writeWebStorage(expectedOrigin, data) {
         window[group].setItem(entry.key, entry.value);
         result.written++;
       } catch (error) { result.errors.push(`${group} / ${entry.key}：${error.message}`); }
+    }
+  }
+  return result;
+}
+
+// 按键删除，保留未勾选项；此函数同样会序列化到当前主页面执行。
+export function removeWebStorage(expectedOrigin, data) {
+  if (location.origin !== expectedOrigin) throw new Error('网站已切换，清空已停止');
+  const result = { removed: 0, errors: [] };
+  for (const group of ['localStorage', 'sessionStorage']) {
+    for (const entry of data[group]) {
+      try { window[group].removeItem(entry.key); result.removed++; }
+      catch (error) { result.errors.push(`${group} / ${entry.key}：${error.message}`); }
     }
   }
   return result;
@@ -114,6 +127,53 @@ export class BrowserAPI {
       }
     }
     return result;
+  }
+  async remove(snapshot) {
+    assertSnapshot(snapshot);
+    if (snapshot.origin !== this.url.origin) throw new Error('清空来源与当前网站不一致');
+    await this.assertTarget();
+    if (!this.documentId) throw new Error('请先读取当前网站，再进行清空');
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId: this.tab.id, documentIds: [this.documentId] },
+      func: removeWebStorage, args: [this.url.origin, snapshot.data],
+    });
+    if (!snapshot.data.cookies.length) return result;
+    let context;
+    try { context = await this.cookieContext(); }
+    catch (error) { result.errors.push(`Cookies 全部未清空：${error.message}`); return result; }
+    for (const cookie of snapshot.data.cookies) {
+      try {
+        const domain = cookie.domain.replace(/^\./, '');
+        if (this.url.hostname !== domain && (cookie.hostOnly || !this.url.hostname.endsWith(`.${domain}`))) {
+          throw new Error('Cookie 不属于当前主机');
+        }
+        if (cookie.partitionKey && (cookie.partitionKey.topLevelSite !== context.partitionKey?.topLevelSite ||
+            Boolean(cookie.partitionKey.hasCrossSiteAncestor) !== Boolean(context.partitionKey?.hasCrossSiteAncestor))) {
+          throw new Error('Cookie 分区与当前标签页不一致');
+        }
+        // 以相同域、路径和分区设置过期时间，避免 remove(url, name) 误删同名其他路径 Cookie。
+        const details = cookieDetails({ ...cookie, expirationDate: undefined }, snapshot.origin,
+          this.url.origin, context.storeId, cookie.partitionKey);
+        await chrome.cookies.set({ ...details, value: '', expirationDate: 1 });
+        const filter = { domain, name: cookie.name, storeId: context.storeId };
+        if (cookie.partitionKey) filter.partitionKey = cookie.partitionKey;
+        const remaining = await chrome.cookies.getAll(filter);
+        if (remaining.some(item => entryId('cookies', item) === entryId('cookies', cookie))) {
+          throw new Error('浏览器未清除此 Cookie');
+        }
+        result.removed++;
+      } catch (error) { result.errors.push(`Cookie / ${cookie.name}：${error.message}`); }
+    }
+    return result;
+  }
+  async getStorageGroup() {
+    const key = `storageGroup:${this.url.origin}`;
+    const group = (await chrome.storage.local.get(key))[key];
+    return ['all', ...GROUPS].includes(group) ? group : 'localStorage';
+  }
+  async saveStorageGroup(group) {
+    if (!['all', ...GROUPS].includes(group)) throw new Error('无效的存储分组');
+    await chrome.storage.local.set({ [`storageGroup:${this.url.origin}`]: group });
   }
   async getStash() { return (await chrome.storage.session.get('stash')).stash ?? null; }
   async setStash(stash) {
