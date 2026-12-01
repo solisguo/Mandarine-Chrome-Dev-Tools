@@ -71,7 +71,6 @@ function render() {
   $('#headers-panel').hidden = showStorage;
   $('#header-dot').hidden = !state.profile.enabled || !state.profile.headers.some(h => h.enabled);
   $('#stash-count').textContent = rowsOf(state.stash).length;
-  $('#footer-note').textContent = state.view === 'headers' ? '请求头配置自动保存在本机' : '暂存随浏览器关闭清除';
   $('#refresh').disabled = state.busy || !state.access;
   $('#grant').disabled = state.busy;
   if (showStorage) renderStorage(); else renderHeaders();
@@ -134,11 +133,6 @@ function renderStorage() {
   $('#remove-selected').disabled = !selected.length || state.busy || !state.access;
   $('#copy').disabled = !selected.length || state.busy;
   $('#clear-selection').disabled = state.busy;
-  const stashRows = rowsOf(state.stash);
-  $('#stash-summary').textContent = state.stash
-    ? `${new URL(state.stash.origin).hostname} · 已暂存 ${stashRows.length} 项` : '暂存后，切换网站即可按需写入。';
-  $('#open-stash').disabled = !state.stash || state.busy;
-  $('#transfer-strip').hidden = state.view === 'stash';
   $('#stash-source').hidden = state.view !== 'stash' || !state.stash;
   if (state.stash && state.view === 'stash') {
     const strip = $('#stash-source');
@@ -352,7 +346,6 @@ $('#select-all').addEventListener('change', event => {
 $('#clear-selection').addEventListener('click', () => { state.selected.clear(); renderStorage(); });
 $('#reveal').addEventListener('click', () => { state.reveal = !state.reveal; renderStorage(); });
 $('#copy').addEventListener('click', () => copyText(JSON.stringify(clipboardPayload(selectedSnapshot()), null, 2), '已复制所选存储的 JSON'));
-$('#open-stash').addEventListener('click', () => changeView('stash'));
 $('#stage').addEventListener('click', () => {
   const stash = selectedSnapshot();
   const save = () => busy(async () => { await api.setStash(stash); state.stash = stash; toast(`已暂存 ${rowsOf(stash).length} 项，可以切换网站了`); });
@@ -381,6 +374,7 @@ async function init() {
     $('#version').textContent = `v${manifest.version}`;
     api = await makeAPI(); const url = await api.init();
     $('#site-host').textContent = url.hostname; $('#site-host').title = url.origin;
+    $('#site-address').textContent = url.href; $('#site-address').title = url.href;
     const [access, stash, profile, headerAccess] = await Promise.all([api.hasAccess(), api.getStash(), api.getHeaders(), api.hasHeaderAccess()]);
     try { state.group = await api.getStorageGroup(); }
     catch (error) { toast(`分组记忆读取失败，使用 Local：${error.message}`, true); }

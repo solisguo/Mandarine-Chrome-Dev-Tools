@@ -32,7 +32,6 @@
       <section class="sitebar" aria-label="当前网站">
         <span class="site-symbol"><svg><use href="#i-lock"/></svg></span>
         <div class="site-copy"><span class="eyeline">当前网站</span><h1 id="site-host">正在连接…</h1></div>
-        <span id="site-status" class="site-status">本机处理</span>
         <button id="refresh" class="icon-button" title="重新读取网站存储" aria-label="重新读取网站存储"><svg><use href="#i-refresh"/></svg></button>
       </section>
       <nav class="main-tabs" aria-label="工具">
@@ -65,7 +64,6 @@
           <div id="storage-empty" class="empty compact" hidden><svg class="empty-icon"><use href="#i-box"/></svg><h2 id="empty-title">这里还没有存储</h2><p id="empty-copy">当前网站尚未保存此类数据。</p></div>
         </div>
         <div class="bulk-bar"><div class="selection-copy">已选 <strong id="selected-count">0</strong> 项<button id="clear-selection" class="text-button">取消选择</button></div><button id="remove-selected" class="icon-button danger" title="清空所选" aria-label="清空所选"><svg><use href="#i-trash"/></svg></button><button id="copy" class="button secondary"><svg><use href="#i-copy"/></svg>复制 JSON</button><button id="stage" class="button primary"><svg><use href="#i-box"/></svg>暂存所选</button><button id="apply" class="button primary" hidden>写入当前网站<svg><use href="#i-arrow"/></svg></button></div>
-        <div id="transfer-strip" class="transfer-strip"><div><span class="strip-title">把存储带到下一个网站</span><p id="stash-summary">暂存后，切换网站即可按需写入。</p></div><button id="open-stash" class="text-button">查看暂存 <svg><use href="#i-arrow"/></svg></button></div>
       </section>
       <section id="headers-panel" class="headers-panel" hidden>
         <div class="section-heading"><div><h2>网站请求头</h2><p id="headers-summary">新增字段，或覆盖请求中已有的同名字段。</p></div><button id="headers-master" class="switch" role="switch" aria-checked="false" aria-label="启用此网站的请求头规则"><span></span></button></div>
@@ -74,7 +72,7 @@
         <div class="headers-actions"><span id="headers-state" class="meta">更改后自动保存</span><button id="add-header" class="button primary"><svg><use href="#i-plus"/></svg>添加请求头</button></div>
         <div class="transfer-strip header-tip"><div><span class="strip-title">设置一次，随时开关</span><p>作用于后续网络请求；缓存和已发出的请求不受影响。</p></div></div>
       </section>
-      <footer class="footer"><span><svg><use href="#i-lock"/></svg>仅保存在本机</span><span id="footer-note">暂存随浏览器关闭清除</span><span id="version"></span></footer>
+      <footer class="footer"><span id="site-address" aria-label="当前网站地址">正在读取网站地址…</span><span id="version"></span></footer>
     </main>
   </div>
   <dialog id="dialog"><div id="dialog-body"></div></dialog>
