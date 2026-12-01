@@ -1012,6 +1012,3 @@ dialog { max-height:540px; overflow:auto; }
 .group-tabs { min-width:0; overflow-x:auto; scrollbar-width:thin; }
 .group { white-space:nowrap; }
 @media(max-width:520px) { .group-tabs { max-width:calc(100% - 34px); } }
-
-/* IndexedDB 定位列已经包含库、仓库与主键，筛选该类型时省去重复类型列。 */
-.storage-panel[data-group="indexedDB"] .type-cell { display:none; }

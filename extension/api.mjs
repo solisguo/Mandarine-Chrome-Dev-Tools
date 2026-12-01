@@ -1,5 +1,4 @@
-import { pageIndexedDB } from './indexeddb.mjs';
-import { GROUPS, entryId, rowsOf, selectSnapshot, withEditedValue, assertSnapshot, cookieDetails } from './core.mjs';
+import { GROUPS, entryId, rowsOf, selectSnapshot, withEditedValue, supportedSnapshot, cookieDetails } from './core.mjs';
 
 export const isDemo = !globalThis.chrome?.runtime?.id;
 
@@ -113,35 +112,16 @@ export class BrowserAPI {
     } catch (error) { errors.push(`Cookies：${error.message}`); }
     const snapshot = { format: 'mandarine-storage', version: 1, origin: this.url.origin,
       capturedAt: new Date().toISOString(), data: { ...result.data, cookies }, errors };
-    if (this.indexedDBLoaded) {
-      const indexed = await this.readIndexedDB();
-      snapshot.data.indexedDB = indexed.entries; snapshot.errors.push(...indexed.errors);
-    }
     return snapshot;
   }
-  async runIndexedDB(operation, entries = []) {
-    await this.assertTarget();
-    if (!this.documentId) throw new Error('请先读取当前主页面');
-    const [response] = await chrome.scripting.executeScript({ target: { tabId: this.tab.id, documentIds: [this.documentId] },
-      func: pageIndexedDB, args: [this.url.origin, operation, entries] });
-    if (!response?.result || !Array.isArray(response.result.errors)) throw new Error('IndexedDB 操作未返回结果，请重新读取后重试');
-    return response.result;
-  }
-  async readIndexedDB() { this.indexedDBLoaded = true; return this.runIndexedDB('read'); }
   async write(snapshot) {
-    assertSnapshot(snapshot);
+    snapshot = supportedSnapshot(snapshot);
     await this.assertTarget();
     if (!this.documentId) throw new Error('请先读取目标网站，再进行写入');
     const [{ result }] = await chrome.scripting.executeScript({
       target: { tabId: this.tab.id, documentIds: [this.documentId] },
       func: writeWebStorage, args: [this.url.origin, snapshot.data],
     });
-    if (snapshot.data.indexedDB?.length) {
-      try {
-        const indexed = await this.runIndexedDB('write', snapshot.data.indexedDB);
-        result.written += indexed.written; result.errors.push(...indexed.errors);
-      } catch (error) { result.errors.push(`IndexedDB 全部未写入：${error.message}`); }
-    }
     if (snapshot.data.cookies.length) {
       let context;
       try { context = await this.cookieContext(); }
@@ -164,11 +144,6 @@ export class BrowserAPI {
     if (typeof value !== 'string' || !GROUPS.includes(row.group)) throw new Error('条目值或分组无效');
     await this.assertTarget();
     if (!this.documentId) throw new Error('请先读取当前网站，再进行编辑');
-    if (row.group === 'indexedDB') {
-      const result = await this.runIndexedDB('edit', [{ ...row.entry, value, previousValue: row.value }]);
-      if (result.errors.length || result.written !== 1) throw new Error(result.errors.join('；') || 'IndexedDB 未保存');
-      return;
-    }
     if (row.group !== 'cookies') {
       const [response] = await chrome.scripting.executeScript({ target: { tabId: this.tab.id, documentIds: [this.documentId] },
         func: editWebStorage, args: [this.url.origin, row.group, row.entry.key, row.value, value] });
@@ -183,7 +158,7 @@ export class BrowserAPI {
     if (result.errors.length || result.written !== 1) throw new Error(result.errors.join('；') || 'Cookie 未保存');
   }
   async remove(snapshot) {
-    assertSnapshot(snapshot);
+    snapshot = supportedSnapshot(snapshot);
     if (snapshot.origin !== this.url.origin) throw new Error('清空来源与当前网站不一致');
     await this.assertTarget();
     if (!this.documentId) throw new Error('请先读取当前网站，再进行清空');
@@ -191,12 +166,6 @@ export class BrowserAPI {
       target: { tabId: this.tab.id, documentIds: [this.documentId] },
       func: removeWebStorage, args: [this.url.origin, snapshot.data],
     });
-    if (snapshot.data.indexedDB?.length) {
-      try {
-        const indexed = await this.runIndexedDB('remove', snapshot.data.indexedDB);
-        result.removed += indexed.removed; result.errors.push(...indexed.errors);
-      } catch (error) { result.errors.push(`IndexedDB 全部未清空：${error.message}`); }
-    }
     if (!snapshot.data.cookies.length) return result;
     let context;
     try { context = await this.cookieContext(); }
@@ -235,10 +204,12 @@ export class BrowserAPI {
     if (!['all', ...GROUPS].includes(group)) throw new Error('无效的存储分组');
     await chrome.storage.local.set({ [`storageGroup:${this.url.origin}`]: group });
   }
-  async getStash() { return (await chrome.storage.session.get('stash')).stash ?? null; }
+  async getStash() {
+    const { stash } = await chrome.storage.session.get('stash');
+    return stash ? supportedSnapshot(stash) : null;
+  }
   async setStash(stash) {
-    assertSnapshot(stash);
-    await chrome.storage.session.set({ stash });
+    await chrome.storage.session.set({ stash: supportedSnapshot(stash) });
   }
   async clearStash() { await chrome.storage.session.remove('stash'); }
   async getHeaders() {

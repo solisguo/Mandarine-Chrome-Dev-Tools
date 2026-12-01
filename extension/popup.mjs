@@ -56,7 +56,6 @@ function changeView(view) {
   if (state.busy) return;
   state.view = view; state.query = ''; $('#search').value = '';
   selectVisible(); render();
-  if (view === 'current' && state.group === 'indexedDB' && state.access && !state.current?.data.indexedDB) busy(ensureIndexedDB);
 }
 
 function render() {
@@ -77,13 +76,12 @@ function render() {
 }
 
 function renderStorage() {
-  $('#storage-panel').dataset.group = state.group;
   const snapshot = source();
   const all = rowsOf(snapshot), visible = visibleRows();
   $$('.group').forEach(button => {
     const group = button.dataset.group;
     button.classList.toggle('active', group === state.group);
-    button.querySelector('span').textContent = group === 'indexedDB' && state.view === 'current' && !state.current?.data.indexedDB ? '—' : group === 'all' ? all.length : all.filter(r => r.group === group).length;
+    button.querySelector('span').textContent = group === 'all' ? all.length : all.filter(r => r.group === group).length;
     button.disabled = state.busy || !state.ready;
   });
   $('.group.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -213,7 +211,6 @@ function editDialog(row) {
   const view = state.view;
   openDialog('<h2>编辑存储值</h2><p class="description" id="edit-scope"></p><form id="entry-form"><label class="field">键名<input id="entry-key" readonly></label><label class="field">值<textarea id="entry-value" rows="8" spellcheck="false"></textarea></label><p class="field-error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-cancel>取消</button><button type="submit" class="button primary">保存修改</button></div></form>');
   $('#edit-scope').textContent = view === 'stash' ? '仅修改暂存副本，不改变来源网站；键名与属性保持不变。' : `保存到 ${api.url.origin}；键名与安全属性保持不变。`;
-  if (row.group === 'indexedDB') $('#edit-scope').textContent += ' IndexedDB 使用 JSON，主键字段不可更改。';
   $('#entry-key').value = row.key; $('#entry-value').value = row.value;
   $('#dialog [data-cancel]').onclick = () => $('#dialog').close();
   $('#entry-form').addEventListener('submit', async event => {
@@ -272,17 +269,8 @@ function headerDialog(existing) {
   $('#header-name').focus();
 }
 
-async function ensureIndexedDB() {
-  if (state.view !== 'current' || !state.access || state.current?.data.indexedDB) return;
-  const result = await api.readIndexedDB();
-  state.current.data.indexedDB = result.entries;
-  state.current.errors = [...(state.current.errors ?? []), ...result.errors];
-  notice(state.current.errors.join('；'), Boolean(result.errors.length));
-  selectVisible();
-}
 async function readCurrent() {
   state.current = await api.read();
-  if (state.group === 'indexedDB') await ensureIndexedDB();
   notice(state.current.errors?.join('；') ?? '');
   if (state.view === 'current') selectVisible();
 }
@@ -311,7 +299,7 @@ async function writeStash() {
   const incoming = rowsOf(snapshot);
   const conflicts = incoming.filter(row => currentRows.some(target => target.group === row.group && target.key === row.key &&
     (row.group !== 'cookies' || (target.entry.path === row.entry.path && target.entry.domain.replace(/^\./, '') === api.url.hostname)))).length;
-  openDialog('<h2>写入当前网站</h2><div class="dialog-summary"><p id="write-from"></p><p id="write-to"></p></div><p id="write-summary"></p><p>仅覆盖所选的同名键，保留其他数据。跨域 Cookie 保留安全属性；IndexedDB 仅写入目标已有的同名数据库与仓库，不创建或修改结构。</p><div class="dialog-actions"><button class="button secondary" data-cancel>取消</button><button class="button primary" data-confirm>确认写入</button></div>');
+  openDialog('<h2>写入当前网站</h2><div class="dialog-summary"><p id="write-from"></p><p id="write-to"></p></div><p id="write-summary"></p><p>仅覆盖所选的同名键，保留其他数据。跨域 Cookie 将写入目标主机，保留原路径与安全属性。</p><div class="dialog-actions"><button class="button secondary" data-cancel>取消</button><button class="button primary" data-confirm>确认写入</button></div>');
   $('#write-from').textContent = `来源：${snapshot.origin}`;
   $('#write-to').textContent = `目标：${api.url.origin}`;
   $('#write-summary').textContent = `准备写入 ${incoming.length} 项，检测到 ${conflicts} 个可能覆盖的同名条目。`;
@@ -332,7 +320,6 @@ $$('.group').forEach(button => button.addEventListener('click', () => {
   if (state.busy || !state.ready) return;
   state.group = button.dataset.group; selectVisible();
   busy(async () => {
-    if (state.group === 'indexedDB') await ensureIndexedDB();
     try { await api.saveStorageGroup(state.group); }
     catch (error) { toast(`分组记忆保存失败：${error.message}`, true); }
   });
@@ -363,7 +350,7 @@ $('#grant').addEventListener('click', async () => {
 $('#headers-master').addEventListener('click', () => saveProfile({ ...state.profile, enabled: !state.profile.enabled }));
 $('#add-header').addEventListener('click', () => headerDialog());
 $('#help').addEventListener('click', () => {
-  openDialog('<h2>更轻松地切换调试环境</h2><ol class="help-list"><li>选择全部、Local、Session、Cookies 或 IndexedDB；IndexedDB 点击后读取。</li><li>勾选条目，复制 JSON 或暂存所选。</li><li>打开目标网站，在暂存箱中预览并写入。</li><li>请求头中添加或编辑字段，通过逐条开关和总开关控制。</li></ol><p>暂存仅在当前浏览器会话有效；请求头配置会持久保存在本机。受浏览器保护的页面和 Chrome 扩展商店无法读取。</p><p>Cookie 或令牌复制后，网站服务端仍可能拒绝登录。请求头仅修改后续网络请求，不改变网站自身的安全策略。</p><div class="dialog-actions"><button class="button primary" data-close>知道了</button></div>');
+  openDialog('<h2>更轻松地切换调试环境</h2><ol class="help-list"><li>选择全部、Local、Session 或 Cookies。</li><li>勾选条目，复制 JSON 或暂存所选。</li><li>打开目标网站，在暂存箱中预览并写入。</li><li>请求头中添加或编辑字段，通过逐条开关和总开关控制。</li></ol><p>暂存仅在当前浏览器会话有效；请求头配置会持久保存在本机。受浏览器保护的页面和 Chrome 扩展商店无法读取。</p><p>Cookie 或令牌复制后，网站服务端仍可能拒绝登录。请求头仅修改后续网络请求，不改变网站自身的安全策略。</p><div class="dialog-actions"><button class="button primary" data-close>知道了</button></div>');
   $('#dialog [data-close]').onclick = () => $('#dialog').close();
 });
 

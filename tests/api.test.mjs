@@ -204,3 +204,48 @@ test('编辑当前文档的 Web Storage，阻止页面修改后的过期覆盖�
   assert.deepEqual(call.target, { tabId: 1, documentIds: ['doc'] });
   assert.equal(call.func, editWebStorage);
 });
+
+test('旧 IndexedDB 分组记忆回退 Local；读取与保存暂存仅保留支持的数据组', async () => {
+  const stash = { format: 'mandarine-storage', version: 1, origin: 'https://a.test', data: {
+    localStorage: [{ key: 'keep', value: 'demo' }], sessionStorage: [], cookies: [], indexedDB: [{ legacy: true }],
+  } };
+  let saved;
+  globalThis.chrome = { storage: {
+    local: { get: async key => ({ [key]: 'indexedDB' }) },
+    session: { get: async () => ({ stash }), set: async data => { saved = data.stash; } },
+  } };
+  const api = new BrowserAPI(); api.url = new URL('https://a.test');
+  assert.equal(await api.getStorageGroup(), 'localStorage');
+  const loaded = await api.getStash();
+  assert.deepEqual(Object.keys(loaded.data), ['localStorage', 'sessionStorage', 'cookies']);
+  assert.deepEqual(loaded.data.localStorage, stash.data.localStorage);
+  await api.setStash(stash);
+  assert.equal(saved.data.indexedDB, undefined);
+  assert.equal(stash.data.indexedDB.length, 1);
+});
+
+test('历史 IndexedDB 状态不触发读取，旧快照写入和清空不把旧数据传入主页面', async () => {
+  const calls = [];
+  globalThis.chrome = {
+    tabs: { get: async () => ({ url: 'https://a.test' }) },
+    scripting: { executeScript: async options => {
+      calls.push(options);
+      if (options.func === readWebStorage) return [{ documentId: 'doc', result: { data: { localStorage: [], sessionStorage: [] }, errors: [] } }];
+      return [{ result: { written: 1, removed: 1, errors: [] } }];
+    } },
+    cookies: { getAllCookieStores: async () => { throw new Error('Synthetic cookie failure'); } },
+  };
+  const api = new BrowserAPI(); api.url = new URL('https://a.test'); api.tab = { id: 1 };
+  api.indexedDBLoaded = true;
+  api.readIndexedDB = () => { throw new Error('不应触发历史读取路径'); };
+  await api.read();
+  assert.equal(calls.length, 1);
+  const stash = { format: 'mandarine-storage', version: 1, origin: api.url.origin, data: {
+    localStorage: [{ key: 'keep', value: 'demo' }], sessionStorage: [], cookies: [], indexedDB: [{ legacy: true }],
+  } };
+  assert.equal((await api.write(stash)).written, 1);
+  assert.equal((await api.remove(stash)).removed, 1);
+  assert.equal(calls.length, 3);
+  assert(calls.slice(1).every(call => call.args[1].indexedDB === undefined));
+  await assert.rejects(api.edit({ group: 'indexedDB', entry: {} }, 'demo'), /无效/);
+});

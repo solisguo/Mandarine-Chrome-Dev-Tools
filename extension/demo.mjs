@@ -1,4 +1,4 @@
-import { GROUPS, entryId, withEditedValue, validateProfile, rowsOf } from './core.mjs';
+import { GROUPS, entryId, withEditedValue, supportedSnapshot, validateProfile, rowsOf } from './core.mjs';
 
 // 仅供本地 HTTP 预览；扩展包不包含此文件，不访问真实网站或浏览器存储。
 export class DemoAPI {
@@ -30,10 +30,6 @@ export class DemoAPI {
   async grantHeaders() { return true; }
   async hasHeaderAccess() { return true; }
   async read() { return structuredClone(this.snapshot); }
-  async readIndexedDB() {
-    this.snapshot.data.indexedDB ??= [{ database: 'mandarine-demo', store: 'preferences', key: '"theme"', keyPath: null, value: '{"color":"orange","compact":true}' }];
-    return { entries: structuredClone(this.snapshot.data.indexedDB), errors: [] };
-  }
   async edit(row, value) { this.snapshot = withEditedValue(this.snapshot, row.id, value); }
   async remove(snapshot) {
     const selected = new Set(rowsOf(snapshot).map(row => row.id));
@@ -55,10 +51,11 @@ export class DemoAPI {
     if (!['all', ...GROUPS].includes(group)) throw new Error('无效的存储分组');
     localStorage.setItem(`mandarine-demo-group:${this.url.origin}`, group);
   }
-  async getStash() { return JSON.parse(sessionStorage.getItem('mandarine-demo-stash') || 'null'); }
-  async setStash(stash) { sessionStorage.setItem('mandarine-demo-stash', JSON.stringify(stash)); }
+  async getStash() { const stash = JSON.parse(sessionStorage.getItem('mandarine-demo-stash') || 'null'); return stash ? supportedSnapshot(stash) : null; }
+  async setStash(stash) { sessionStorage.setItem('mandarine-demo-stash', JSON.stringify(supportedSnapshot(stash))); }
   async clearStash() { sessionStorage.removeItem('mandarine-demo-stash'); }
   async write(stash) {
+    stash = supportedSnapshot(stash);
     for (const group of Object.keys(stash.data)) {
       const identify = e => entryId(group, e);
       const incoming = stash.data[group];

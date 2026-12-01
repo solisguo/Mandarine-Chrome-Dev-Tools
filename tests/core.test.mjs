@@ -51,7 +51,7 @@ test('仅复制 Cookies 输出条目数组，保留同名不同路径与 HttpOnl
 test('混合复制保留分组快照，纯键值复制不改变暂存格式', () => {
   const source = snapshot();
   const selected = selectSnapshot(source, rowsOf(source).map(row => row.id));
-  assert.equal(clipboardPayload(selected), selected);
+  assert.deepEqual(clipboardPayload(selected), selected);
   assert.equal(assertSnapshot(selected).format, 'mandarine-storage');
 });
 test('快照边界拒绝不受支持的格式、来源、类型和 Cookie 路径', () => {
@@ -135,23 +135,16 @@ test('编辑副本保留 Cookie 身份、安全属性及未选项，不修改原
   assert.throws(() => withEditedValue(snapshot, 'missing', 'x'), /不存在/);
 });
 
-test('IndexedDB 身份区分数据库、仓库与主键，兼容旧快照并保留定位信息', async () => {
-  const { withEditedValue } = await import('../extension/core.mjs');
-  const source = snapshot();
-  source.data.indexedDB = [
-    { database: 'demo', store: 'settings', key: '1', keyPath: 'id', value: '{"id":1,"enabled":true}' },
-    { database: 'demo', store: 'other', key: '1', keyPath: null, value: '"hello"' },
-  ];
-  assertSnapshot(source);
-  const rows = rowsOf(source).filter(row => row.group === 'indexedDB');
-  assert.notEqual(rows[0].id, rows[1].id);
-  assert.match(rows[0].key, /demo.*settings.*1/);
-  const selected = selectSnapshot(source, [rows[0].id]);
-  assert.deepEqual(clipboardPayload(selected), source.data.indexedDB.slice(0, 1));
-  assert.equal(withEditedValue(source, rows[0].id, '{"id":1,"enabled":false}').data.indexedDB[0].value, '{"id":1,"enabled":false}');
-  assert.throws(() => withEditedValue(source, rows[0].id, '{"id":2}'), /主键/);
-  assert.throws(() => withEditedValue(source, rows[1].id, 'invalid'), /JSON/);
-  const broken = structuredClone(source); broken.data.indexedDB[0].key = 'invalid';
-  assert.throws(() => assertSnapshot(broken), /JSON/);
-  assertSnapshot(snapshot());
+
+test('旧暂存中的 IndexedDB 不被遍历或复制，保留 Local/Session/Cookie 的编辑与混合导出', async () => {
+  const { supportedSnapshot, withEditedValue } = await import('../extension/core.mjs');
+  const original = snapshot();
+  Object.defineProperty(original.data, 'indexedDB', { enumerable: true, get() { throw new Error('禁止读取已移除类型'); } });
+  const filtered = supportedSnapshot(original);
+  assert.deepEqual(Object.keys(filtered.data), ['localStorage', 'sessionStorage', 'cookies']);
+  assert.equal(rowsOf(original).length, 5);
+  const edited = withEditedValue(original, rowsOf(original)[0].id, 'new');
+  assert.equal(edited.data.localStorage[0].value, 'new');
+  assert.equal(original.data.localStorage[0].value, 'safe-string');
+  assert.deepEqual(Object.keys(clipboardPayload(original).data), ['localStorage', 'sessionStorage', 'cookies']);
 });
