@@ -120,3 +120,17 @@ test('规则编译拒绝 URL 冒充域名及越界配置', () => {
   }
   assert.throws(() => validateProfile({ enabled: true, headers: Array.from({ length: 51 }, (_, i) => header({ name: `X-${i}` })) }));
 });
+
+test('编辑副本保留 Cookie 身份、安全属性及未选项，不修改原快照', async () => {
+  const { withEditedValue, rowsOf } = await import('../extension/core.mjs');
+  const snapshot = { format: 'mandarine-storage', version: 1, origin: 'https://a.test', data: {
+    localStorage: [{ key: 'keep', value: 'original' }], sessionStorage: [],
+    cookies: [{ name: 'demo', value: 'old', domain: 'a.test', path: '/api', secure: true, httpOnly: true, sameSite: 'strict' }],
+  } };
+  const row = rowsOf(snapshot).find(item => item.group === 'cookies');
+  const next = withEditedValue(snapshot, row.id, '');
+  assert.equal(snapshot.data.cookies[0].value, 'old');
+  assert.deepEqual(next.data.cookies[0], { ...snapshot.data.cookies[0], value: '' });
+  assert.deepEqual(next.data.localStorage, snapshot.data.localStorage);
+  assert.throws(() => withEditedValue(snapshot, 'missing', 'x'), /不存在/);
+});

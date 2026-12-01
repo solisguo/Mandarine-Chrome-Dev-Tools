@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "Mandarine Chrome Dev Tools",
-  "version": "0.1.2",
+  "name": "Mandarine 浏览器开发工具",
+  "version": "0.1.4",
   "description": "按类型读取、暂存、复制和迁移网站存储，并按网站管理请求头。数据仅存放在本机。",
   "minimum_chrome_version": "132",
   "permissions": [
@@ -21,7 +21,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Mandarine Chrome Dev Tools",
+    "default_title": "Mandarine 浏览器开发工具",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

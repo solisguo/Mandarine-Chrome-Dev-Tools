@@ -9,7 +9,7 @@ const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const manifest = JSON.parse(await readFile(path.join(root, 'extension/manifest.json'), 'utf8'));
 assert.equal(manifest.version, pkg.version, 'package.json 与 manifest.json 版本必须一致');
 assert.equal(manifest.manifest_version, 3);
-assert.equal(manifest.name, 'Mandarine Chrome Dev Tools');
+assert.equal(manifest.name, 'Mandarine 浏览器开发工具');
 for (const directory of ['extension', 'scripts']) {
   for (const file of await readdir(path.join(root, directory))) {
     if (file.endsWith('.mjs')) {

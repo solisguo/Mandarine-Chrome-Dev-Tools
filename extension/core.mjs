@@ -24,6 +24,17 @@ export function selectSnapshot(snapshot, ids) {
   };
 }
 
+// 编辑只替换值，保留键名、Cookie 身份和安全属性；先生成副本，持久化失败不污染界面。
+export function withEditedValue(snapshot, id, value) {
+  assertSnapshot(snapshot);
+  if (typeof value !== 'string') throw new Error('条目值必须是字符串');
+  const next = structuredClone(snapshot);
+  const row = rowsOf(next).find(item => item.id === id);
+  if (!row) throw new Error('条目已不存在，请重新读取');
+  row.entry.value = value;
+  return next;
+}
+
 export function clipboardPayload(snapshot) {
   const groups = GROUPS.filter(group => snapshot.data[group].length > 0);
   if (groups.length !== 1) return snapshot;

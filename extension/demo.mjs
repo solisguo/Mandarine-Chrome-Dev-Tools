@@ -1,4 +1,4 @@
-import { GROUPS, entryId, validateProfile, rowsOf } from './core.mjs';
+import { GROUPS, entryId, withEditedValue, validateProfile, rowsOf } from './core.mjs';
 
 // 仅供本地 HTTP 预览；扩展包不包含此文件，不访问真实网站或浏览器存储。
 export class DemoAPI {
@@ -30,6 +30,7 @@ export class DemoAPI {
   async grantHeaders() { return true; }
   async hasHeaderAccess() { return true; }
   async read() { return structuredClone(this.snapshot); }
+  async edit(row, value) { this.snapshot = withEditedValue(this.snapshot, row.id, value); }
   async remove(snapshot) {
     const selected = new Set(rowsOf(snapshot).map(row => row.id));
     let removed = 0;

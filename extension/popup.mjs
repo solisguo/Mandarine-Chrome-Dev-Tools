@@ -1,4 +1,4 @@
-import { GROUPS, GROUP_LABELS, rowsOf, selectSnapshot, clipboardPayload, validateProfile } from './core.mjs';
+import { GROUPS, GROUP_LABELS, rowsOf, selectSnapshot, clipboardPayload, withEditedValue, validateProfile } from './core.mjs';
 import { makeAPI, isDemo } from './api.mjs';
 
 // HTTP 演示适应普通网页视口；真实扩展保留不依赖初始视口的固定弹窗尺寸。
@@ -112,7 +112,7 @@ function renderStorage() {
     valueCell.append(value);
     const typeCell = node('td', 'type-cell'); typeCell.append(node('span', 'type-tag', GROUP_LABELS[row.group]));
     const action = node('td', 'row-action');
-    action.append(iconButton('copy', `复制 ${row.key} 的值`, () => copyText(row.value, '已复制条目值')));
+    action.append(iconButton('edit', `编辑 ${row.key}`, () => editDialog(row)), iconButton('copy', `复制 ${row.key} 的值`, () => copyText(row.value, '已复制条目值')));
     tr.append(checkCell, keyCell, valueCell, typeCell, action); return tr;
   }));
   $('#storage-empty').hidden = visible.length > 0;
@@ -201,13 +201,47 @@ async function copyText(text, message = '已复制到剪贴板') {
   catch { toast('剪贴板写入失败，请检查浏览器权限', true); }
 }
 function showDetail(row) {
-  openDialog('<h2></h2><p class="detail-group"></p><pre></pre><div class="dialog-actions"><button class="button secondary" data-close>关闭</button><button class="button primary" data-copy>复制值</button></div>');
+  openDialog('<h2></h2><p class="detail-group"></p><pre></pre><div class="dialog-actions"><button class="button secondary" data-close>关闭</button><button class="button secondary" data-edit>编辑值</button><button class="button primary" data-copy>复制值</button></div>');
   $('#dialog h2').textContent = row.key || '（空键名）';
   $('#dialog .detail-group').textContent = row.group === 'cookies'
     ? `Cookie · ${row.entry.domain}${row.entry.path}${row.entry.httpOnly ? ' · HttpOnly' : ''}${row.entry.secure ? ' · Secure' : ''}${row.entry.partitionKey ? ' · Partitioned' : ''}` : row.group;
   $('#dialog pre').textContent = row.value;
   $('#dialog [data-close]').onclick = () => $('#dialog').close();
+  $('#dialog [data-edit]').onclick = () => { $('#dialog').close(); editDialog(row); };
   $('#dialog [data-copy]').onclick = () => copyText(row.value, '已复制条目值');
+}
+
+function editDialog(row) {
+  if (state.busy) return;
+  const view = state.view;
+  openDialog('<h2>编辑存储值</h2><p class="description" id="edit-scope"></p><form id="entry-form"><label class="field">键名<input id="entry-key" readonly></label><label class="field">值<textarea id="entry-value" rows="8" spellcheck="false"></textarea></label><p class="field-error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-cancel>取消</button><button type="submit" class="button primary">保存修改</button></div></form>');
+  $('#edit-scope').textContent = view === 'stash' ? '仅修改暂存副本，不改变来源网站；键名与属性保持不变。' : `保存到 ${api.url.origin}；键名与安全属性保持不变。`;
+  $('#entry-key').value = row.key; $('#entry-value').value = row.value;
+  $('#dialog [data-cancel]').onclick = () => $('#dialog').close();
+  $('#entry-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (state.busy) return;
+    const value = $('#entry-value').value;
+    const controls = [...$('#entry-form').querySelectorAll('button,textarea')];
+    controls.forEach(control => { control.disabled = true; });
+    let saved = false;
+    await busy(async () => {
+      try {
+        if (view === 'stash') {
+          const next = withEditedValue(state.stash, row.id, value);
+          await api.setStash(next); state.stash = next;
+        } else {
+          await api.edit(row, value);
+          // 写入已经完成；重新读取失败时仍保留明确的保存结果。
+          state.current = withEditedValue(state.current, row.id, value);
+        }
+        saved = true; toast(view === 'stash' ? '暂存条目已更新' : '网站条目已更新');
+      } catch (error) { $('#entry-form .field-error').textContent = error.message; }
+    });
+    if (saved) $('#dialog').close();
+    else controls.forEach(control => { control.disabled = false; });
+  });
+  $('#entry-value').focus();
 }
 
 async function saveProfile(next) {
@@ -340,4 +374,5 @@ async function init() {
   } catch (error) { $('#site-host').textContent = '此页面暂不可用'; notice(error.message, true); }
   render();
 }
+$('#dialog').addEventListener('cancel', event => { if (state.busy) event.preventDefault(); });
 init();

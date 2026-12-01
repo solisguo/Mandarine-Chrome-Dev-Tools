@@ -11,13 +11,13 @@
   font-display:swap;
 }
 :root {
-  --ground:#f2f5f5;
+  --ground:#f3f6fb;
   --surface:#fff;
-  --raised:#f6f8f8;
-  --ink:#171d1d;
-  --muted:#616a6a;
-  --line:#e7eceb;
-  --accent:#1b6c68;
+  --raised:#f7f9fc;
+  --ink:#25467a;
+  --muted:#596b85;
+  --line:#e5eaf2;
+  --accent:#b95000;
   --radius:6px;
   font-family:'IBM Plex Sans','PingFang SC','Microsoft YaHei',sans-serif;
   color:var(--ink);
@@ -45,7 +45,7 @@ html:not(.preview) .app {
   height:592px;
   max-height:none;
 }
-button,input {
+button,input,textarea {
   font:inherit;
 }
 button {
@@ -63,7 +63,7 @@ button {
   border:0;
   background:none;
 }
-button:focus-visible,input:focus-visible,summary:focus-visible {
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible {
   outline:2px solid var(--accent);
   outline-offset:3px;
 }
@@ -127,7 +127,7 @@ p {
 .brandmark {
   width:31px;
   height:31px;
-  stroke:#a56714;
+  stroke:#f57c00;
   stroke-width:2.8;
 }
 .brand-sub {
@@ -144,7 +144,7 @@ p {
 .demo-badge {
   font-size:11px;
   color:var(--muted);
-  border:1px solid #d5dddd;
+  border:1px solid #e0e6ef;
   border-radius:4px;
   padding:2px 6px;
 }
@@ -238,7 +238,7 @@ h1 {
 }
 .tab-count {
   font-size:11px;
-  background:#edf0ef;
+  background:#edf1f8;
   border-radius:4px;
   min-width:18px;
   line-height:18px;
@@ -277,7 +277,7 @@ h1 {
   font-variant-numeric:tabular-nums;
 }
 .group.active {
-  background:#edf2f1;
+  background:#fff0dc;
   color:var(--ink);
   font-weight:500;
 }
@@ -290,7 +290,7 @@ h1 {
 }
 .search {
   height:33px;
-  border:1px solid #d9e1df;
+  border:1px solid #cad4e3;
   border-radius:6px;
   display:flex;
   align-items:center;
@@ -320,7 +320,7 @@ h1 {
   overflow:auto;
   padding:0 22px;
   scrollbar-width:thin;
-  scrollbar-color:#d5ddda transparent;
+  scrollbar-color:#cad4e3 transparent;
 }
 .storage-table {
   width:100%;
@@ -341,7 +341,7 @@ h1 {
 }
 .storage-table td {
   height:44px;
-  border-bottom:1px solid #f0f3f2;
+  border-bottom:1px solid #edf1f6;
   font-size:12px;
 }
 .storage-table tbody tr:last-child td {
@@ -390,13 +390,13 @@ input[type=checkbox] {
 }
 .masked {
   letter-spacing:2px;
-  color:#66736e;
+  color:#596b85;
 }
 .type-tag {
   font-size:10px;
-  color:#56635e;
+  color:#596b85;
   border-radius:4px;
-  background:#f1f4f3;
+  background:#edf2fa;
   padding:3px 5px;
   display:inline-block;
 }
@@ -461,10 +461,10 @@ input[type=checkbox] {
 }
 .secondary {
   background:#fff;
-  border:1px solid #d5ddda;
+  border:1px solid #cad4e3;
 }
 .transfer-strip {
-  background:#f5f8f7;
+  background:#fff4e5;
   padding:13px 22px;
   display:flex;
   align-items:center;
@@ -544,7 +544,7 @@ input[type=checkbox] {
 .empty-icon {
   width:28px;
   height:28px;
-  color:#798a81;
+  color:#596b85;
 }
 .empty h2 {
   font-size:14px;
@@ -584,7 +584,7 @@ input[type=checkbox] {
   width:32px;
   height:19px;
   border-radius:12px;
-  background:#d3dbd7;
+  background:#cad4e3;
   padding:3px;
   flex-shrink:0;
 }
@@ -669,7 +669,7 @@ input[type=checkbox] {
   left:50%;
   transform:translateX(-50%);
   max-width:90%;
-  background:#202b26;
+  background:#25467a;
   color:white;
   border-radius:8px;
   padding:10px 16px;
@@ -682,7 +682,7 @@ input[type=checkbox] {
   background:#8a3030;
 }
 dialog {
-  border:1px solid #dce3df;
+  border:1px solid #d7dfed;
   border-radius:12px;
   padding:22px;
   width:420px;
@@ -691,7 +691,7 @@ dialog {
   box-shadow:0 14px 60px #0002;
 }
 dialog::backdrop {
-  background:#17251d55;
+  background:#1a315855;
 }
 dialog h2 {
   margin-bottom:12px;
@@ -729,7 +729,7 @@ dialog .field input {
   margin-top:7px;
   width:100%;
   height:37px;
-  border:1px solid #cbd5cf;
+  border:1px solid #cad4e3;
   border-radius:6px;
   padding:0 10px;
   font-family:'IBM Plex Mono',monospace;
@@ -1010,3 +1010,18 @@ dialog .field-error {
     height:64px;
   }
 }
+
+/* 橙子图标定义强调色，深蓝负责阅读；680 = 8 + 664 + 8，外框尺寸保持固定。 */
+.brandmark { width:34px; height:34px; object-fit:contain; }
+.brand { gap:10px; font-weight:600; }
+.brand-sub { color:var(--muted); font-weight:400; letter-spacing:.12em; }
+.main-tab.active { color:var(--ink); border-bottom-color:#f57c00; }
+.group.active { color:#984400; background:#fff0dc; }
+.primary { background:var(--ink); }
+.storage-table tr.selected .key-button { color:var(--ink); }
+.row-action { white-space:nowrap; }
+.storage-table .row-action { width:68px; }
+.row-action .icon-button { width:28px; height:30px; }
+.field textarea { width:100%; min-height:140px; resize:vertical; padding:10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--ink); font-family:'IBM Plex Mono','PingFang SC',monospace; line-height:1.6; }
+dialog { max-height:540px; overflow:auto; }
+@media(max-width:520px) { .storage-table .row-action { width:32px; } .storage-table .row-action .icon-button:first-child { display:inline-flex; } .storage-table .row-action .icon-button:not(:first-child) { display:none; } }

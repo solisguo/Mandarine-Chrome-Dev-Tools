@@ -186,3 +186,21 @@ test('Cookie 上下文读取失败保留 Web Storage 清空结果，未读取文
   assert.equal(result.removed, 2);
   assert.match(result.errors[0], /全部未清空.*Store unavailable/);
 });
+
+test('编辑当前文档的 Web Storage，阻止页面修改后的过期覆盖，保留其他条目', async () => {
+  const { editWebStorage } = await import('../extension/api.mjs');
+  const window = { localStorage: storage({ key: 'old', keep: 'safe' }), sessionStorage: storage({ key: 'session' }) };
+  const edit = vm.runInNewContext(`(${editWebStorage.toString()})`, { window, location: { origin: 'https://a.test' } });
+  assert.throws(() => edit('https://other.test', 'localStorage', 'key', 'old', 'new'), /切换/);
+  assert.throws(() => edit('https://a.test', 'localStorage', 'key', 'outdated', 'new'), /已修改/);
+  edit('https://a.test', 'localStorage', 'key', 'old', '');
+  assert.equal(window.localStorage.key, '');
+  assert.equal(window.localStorage.keep, 'safe');
+  assert.equal(window.sessionStorage.key, 'session');
+  let call;
+  globalThis.chrome = { tabs: { get: async () => ({ url: 'https://a.test' }) }, scripting: { executeScript: async options => { call = options; return [{}]; } } };
+  const api = new BrowserAPI(); api.url = new URL('https://a.test'); api.tab = { id: 1 }; api.documentId = 'doc';
+  await api.edit({ group: 'localStorage', entry: { key: 'key' }, value: 'old' }, 'new');
+  assert.deepEqual(call.target, { tabId: 1, documentIds: ['doc'] });
+  assert.equal(call.func, editWebStorage);
+});

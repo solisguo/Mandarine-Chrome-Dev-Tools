@@ -114,7 +114,7 @@ export async function deployArchive(zip, checksums, assetName, version, parent) 
     await mkdir(unpacked);
     run('/usr/bin/unzip', ['-q', zip, '-d', unpacked]);
     const manifest = JSON.parse(await readFile(path.join(unpacked, 'manifest.json'), 'utf8'));
-    if (manifest.name !== 'Mandarine Chrome Dev Tools' || manifest.manifest_version !== 3 || manifest.version !== version) throw new Error('Manifest 名称、类型或版本与 Release 不一致');
+    if (!['Mandarine Chrome Dev Tools', 'Mandarine 浏览器开发工具'].includes(manifest.name) || manifest.manifest_version !== 3 || manifest.version !== version) throw new Error('Manifest 名称、类型或版本与 Release 不一致');
     await writeFile(path.join(unpacked, MARKER), JSON.stringify({ repository: REPOSITORY, version }) + '\n');
     // 校验完成后才切换固定目录；切换失败则恢复旧版，避免失败时破坏已有安装。
     if (previous) { await rename(target, backup); movedPrevious = true; }

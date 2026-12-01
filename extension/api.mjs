@@ -1,4 +1,4 @@
-import { GROUPS, entryId, assertSnapshot, cookieDetails } from './core.mjs';
+import { GROUPS, entryId, rowsOf, selectSnapshot, withEditedValue, assertSnapshot, cookieDetails } from './core.mjs';
 
 export const isDemo = !globalThis.chrome?.runtime?.id;
 
@@ -43,6 +43,14 @@ export function removeWebStorage(expectedOrigin, data) {
     }
   }
   return result;
+}
+
+export function editWebStorage(expectedOrigin, group, key, previousValue, nextValue) {
+  if (location.origin !== expectedOrigin) throw new Error('网站已切换，编辑已停止');
+  if (!['localStorage', 'sessionStorage'].includes(group)) throw new Error('不支持的存储类型');
+  if (window[group].getItem(key) !== previousValue) throw new Error('网站已修改此条目，请重新读取后编辑');
+  window[group].setItem(key, nextValue);
+  if (window[group].getItem(key) !== nextValue) throw new Error('网站未保存此修改');
 }
 
 export class BrowserAPI {
@@ -127,6 +135,22 @@ export class BrowserAPI {
       }
     }
     return result;
+  }
+  async edit(row, value) {
+    if (typeof value !== 'string' || !GROUPS.includes(row.group)) throw new Error('条目值或分组无效');
+    await this.assertTarget();
+    if (!this.documentId) throw new Error('请先读取当前网站，再进行编辑');
+    if (row.group !== 'cookies') {
+      await chrome.scripting.executeScript({ target: { tabId: this.tab.id, documentIds: [this.documentId] },
+        func: editWebStorage, args: [this.url.origin, row.group, row.entry.key, row.value, value] });
+      return;
+    }
+    const latest = await this.read();
+    const existing = rowsOf(latest).find(item => item.id === row.id);
+    if (!existing || existing.value !== row.value) throw new Error('Cookie 已变化或无法读取，请重新读取后编辑');
+    const snapshot = selectSnapshot(withEditedValue(latest, row.id, value), [row.id]);
+    const result = await this.write(snapshot);
+    if (result.errors.length || result.written !== 1) throw new Error(result.errors.join('；') || 'Cookie 未保存');
   }
   async remove(snapshot) {
     assertSnapshot(snapshot);

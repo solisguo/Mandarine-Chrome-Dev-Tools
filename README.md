@@ -1,4 +1,4 @@
-# Mandarine Chrome Dev Tools
+# Mandarine 浏览器开发工具
 
 一个轻量、离线运行的 Chromium 扩展，用来在调试环境之间搬运网站存储，并按网站管理请求头。
 
@@ -21,6 +21,7 @@
 
 | 模块 | 能做什么 |
 | --- | --- |
+| 编辑存储 | 点击条目右侧编辑按钮或详情中的“编辑值”；网站存储直接保存到当前网站，暂存箱只编辑暂存副本。键名及 Cookie 属性保持不变。 |
 | 网站存储 | 读取当前主页面的 Local Storage、Session Storage 和当前主机可用的 Cookies；搜索、查看完整值、单条复制。 |
 | 分组操作 | 全部 / Local / Session / Cookies 四个筛选；首次默认 Local，按网站来源（协议 + 主机 + 端口）在本机记住上次分组；全选或勾选条目，跨组选择，复制结构化 JSON 或暂存。切换分组或搜索会选择当前筛选结果。 |
 | 暂存箱 | 保存一份所选存储快照，切换到其他网站后预览并写入；可以再次筛选和勾选，或清空暂存。 |
@@ -48,7 +49,7 @@
 bash 安装与更新.command
 ```
 
-后续版本的 GitHub Release 会同时附带独立的 `Mandarine-Install.command`，下载这个文件即可运行，无需下载源码；若下载文件没有执行权限，可以在终端运行 `bash ~/Downloads/Mandarine-Install.command`。**当前已发布的 v0.1.2 尚不包含此脚本，需待新版本发布。**
+后续版本的 GitHub Release 会同时附带独立的 `Mandarine-Install.command`，下载这个文件即可运行，无需下载源码；若下载文件没有执行权限，可以在终端运行 `bash ~/Downloads/Mandarine-Install.command`。从 v0.1.4 起提供独立安装脚本。
 
 需要 macOS、Node.js 22+ 和 GitHub CLI（`gh`）。本仓库为私有仓库，请先在本机运行 `gh auth login`，使用有仓库访问权限的账号；脚本复用本机认证，不询问或保存密码、令牌。
 
