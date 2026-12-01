@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rowsOf, entryId, selectSnapshot, assertSnapshot, cookieDetails, validateProfile, compileHeaderRules } from '../extension/core.mjs';
+import { rowsOf, entryId, selectSnapshot, clipboardPayload, assertSnapshot, cookieDetails, validateProfile, compileHeaderRules } from '../extension/core.mjs';
 
 const cookie = { name: 'session', value: 'demo', domain: '.source.test', path: '/api', hostOnly: false,
   secure: true, httpOnly: true, sameSite: 'lax', expirationDate: 4000000000 };
@@ -23,6 +23,36 @@ test('Cookie 身份区分域、路径和分区，避免同名条目被合并', (
   const cookies = [cookie, { ...cookie, path: '/' }, { ...cookie, domain: 'source.test' },
     { ...cookie, partitionKey: { topLevelSite: 'https://source.test' } }];
   assert.equal(new Set(cookies.map(c => entryId('cookies', c))).size, 4);
+});
+test('仅复制 Local Storage 输出纯键值 JSON，不带元信息且保留特殊键和空值', () => {
+  const source = snapshot();
+  const selected = selectSnapshot(source, rowsOf(source).filter(row => row.group === 'localStorage').map(row => row.id));
+  const result = JSON.parse(JSON.stringify(clipboardPayload(selected)));
+  assert.deepEqual(Object.keys(result), ['__proto__', 'empty']);
+  assert.equal(result.__proto__, 'safe-string');
+  assert.equal(result.empty, '');
+  assert.equal(Object.getPrototypeOf(result), Object.prototype);
+  assert.equal(rowsOf(source).length, 5);
+});
+test('仅复制 Session Storage 或勾选部分 Local 条目时，仅输出对应键值', () => {
+  const source = snapshot(), rows = rowsOf(source);
+  assert.deepEqual(clipboardPayload(selectSnapshot(source, [rows[2].id])), { tab: 'one' });
+  assert.deepEqual(clipboardPayload(selectSnapshot(source, [rows[1].id])), { empty: '' });
+});
+test('仅复制 Cookies 输出条目数组，保留同名不同路径与 HttpOnly 属性', () => {
+  const source = snapshot();
+  const selected = selectSnapshot(source, rowsOf(source).filter(row => row.group === 'cookies').map(row => row.id));
+  const result = clipboardPayload(selected);
+  assert.equal(result.length, 2);
+  assert.equal(result[0].name, result[1].name);
+  assert.notEqual(result[0].path, result[1].path);
+  assert.equal(result[0].httpOnly, true);
+});
+test('混合复制保留分组快照，纯键值复制不改变暂存格式', () => {
+  const source = snapshot();
+  const selected = selectSnapshot(source, rowsOf(source).map(row => row.id));
+  assert.equal(clipboardPayload(selected), selected);
+  assert.equal(assertSnapshot(selected).format, 'mandarine-storage');
 });
 test('快照边界拒绝不受支持的格式、来源、类型和 Cookie 路径', () => {
   assert.equal(assertSnapshot(snapshot()).version, 1);

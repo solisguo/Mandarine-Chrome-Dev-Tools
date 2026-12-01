@@ -1,5 +1,8 @@
-import { GROUPS, GROUP_LABELS, rowsOf, selectSnapshot, validateProfile } from './core.mjs';
+import { GROUPS, GROUP_LABELS, rowsOf, selectSnapshot, clipboardPayload, validateProfile } from './core.mjs';
 import { makeAPI, isDemo } from './api.mjs';
+
+// HTTP 演示适应普通网页视口；真实扩展保留不依赖初始视口的固定弹窗尺寸。
+document.documentElement.classList.toggle('preview', isDemo);
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -272,7 +275,7 @@ $('#select-all').addEventListener('change', event => {
 });
 $('#clear-selection').addEventListener('click', () => { state.selected.clear(); renderStorage(); });
 $('#reveal').addEventListener('click', () => { state.reveal = !state.reveal; renderStorage(); });
-$('#copy').addEventListener('click', () => copyText(JSON.stringify(selectedSnapshot(), null, 2), '已复制所选存储的 JSON'));
+$('#copy').addEventListener('click', () => copyText(JSON.stringify(clipboardPayload(selectedSnapshot()), null, 2), '已复制所选存储的 JSON'));
 $('#open-stash').addEventListener('click', () => changeView('stash'));
 $('#stage').addEventListener('click', () => {
   const stash = selectedSnapshot();
@@ -283,8 +286,8 @@ $('#apply').addEventListener('click', writeStash);
 $('#refresh').addEventListener('click', () => busy(async () => { await readCurrent(); toast('网站存储已更新'); }));
 $('#grant').addEventListener('click', async () => {
   try {
-    if (await api.grantSite()) await busy(async () => { state.access = true; await readCurrent(); });
-    else toast('尚未获得此网站的访问权限');
+    if (await api.grantAccess()) await busy(async () => { state.access = true; state.headerAccess = true; await readCurrent(); });
+    else toast('尚未获得自动读取所需的网站访问权限');
   } catch (error) { toast(error.message, true); }
 });
 $('#headers-master').addEventListener('click', () => saveProfile({ ...state.profile, enabled: !state.profile.enabled }));

@@ -43,8 +43,8 @@ export class BrowserAPI {
   async hasAccess() {
     return chrome.permissions.contains({ origins: [`${this.url.protocol}//${this.url.hostname}/*`] });
   }
-  async grantSite() {
-    return chrome.permissions.request({ origins: [`${this.url.protocol}//${this.url.hostname}/*`] });
+  async grantAccess() {
+    return chrome.permissions.request({ origins: ['http://*/*', 'https://*/*'] });
   }
   async grantHeaders() {
     // 修改网站发往任意域名的请求，需要同时具有请求目标的访问权限。

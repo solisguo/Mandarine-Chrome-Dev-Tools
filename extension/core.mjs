@@ -24,6 +24,15 @@ export function selectSnapshot(snapshot, ids) {
   };
 }
 
+export function clipboardPayload(snapshot) {
+  const groups = GROUPS.filter(group => snapshot.data[group].length > 0);
+  if (groups.length !== 1) return snapshot;
+  const group = groups[0];
+  // Cookie 的同名条目可能属于不同路径或分区，保留数组以免覆盖丢失。
+  return group === 'cookies' ? snapshot.data.cookies
+    : Object.fromEntries(snapshot.data[group].map(entry => [entry.key, entry.value]));
+}
+
 export function assertSnapshot(snapshot) {
   if (snapshot?.format !== 'mandarine-storage' || snapshot.version !== 1) throw new Error('暂存格式不兼容');
   const url = new URL(snapshot.origin);

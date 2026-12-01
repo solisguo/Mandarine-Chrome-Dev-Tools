@@ -26,7 +26,7 @@ export class DemoAPI {
     return this.url;
   }
   async hasAccess() { return true; }
-  async grantSite() { return true; }
+  async grantAccess() { return true; }
   async grantHeaders() { return true; }
   async hasHeaderAccess() { return true; }
   async read() { return structuredClone(this.snapshot); }

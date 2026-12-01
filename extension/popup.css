@@ -31,6 +31,20 @@ body {
   margin:0;
   background:var(--ground);
 }
+/* 浏览器按根页面的固有尺寸计算 action 弹窗；不能用弹窗自身的 vw/vh 反推尺寸。 */
+html:not(.preview),html:not(.preview) body {
+  width:680px;
+  min-width:680px;
+  height:592px;
+  min-height:592px;
+  overflow:hidden;
+}
+html:not(.preview) .app {
+  width:680px;
+  max-width:none;
+  height:592px;
+  max-height:none;
+}
 button,input {
   font:inherit;
 }
